@@ -13,6 +13,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.example.myapplication.Bean.WordInfo;
 import com.example.myapplication.R;
@@ -65,7 +66,7 @@ public class danciinfoActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl("https://openapi.youdao.com/api/")
+                .baseUrl("https://openapi.youdao.com/v2/dict/")
                 .build();
         GetWordInfoAPI service = retrofit.create(GetWordInfoAPI.class);
         Call<ResponseBody> task = service.getJson(BuildPath.getwordpath(Word,"auto","auto"));
@@ -108,72 +109,86 @@ public class danciinfoActivity extends AppCompatActivity {
         WordInfo info = new WordInfo();
         try {
             JSONObject jsonObject1 = new JSONObject(json);
-            JSONArray translation = jsonObject1.getJSONArray("translation");
-            Map<String, JSONArray> Word = new HashMap<>();
-            JSONArray web =jsonObject1.getJSONArray("web");
-            String us_phonetic = jsonObject1.getJSONObject("basic").getString("us-phonetic");
-            String uk_phonetic = jsonObject1.getJSONObject("basic").getString("uk-phonetic");
-            JSONArray x = new JSONArray();
-            for(int i = 0;i<web.length();i++){
-                JSONObject jvalue = web.getJSONObject(i);
-                Log.i("---------------",jvalue.toString());
-                x = jvalue.getJSONArray("value");
-                String key = jvalue.getString("key");
-                Word.put(key,x);
+            // Check for error code if present
+            if(jsonObject1.has("errorCode")){
+                String errorCode = jsonObject1.getString("errorCode");
+                if(!"0".equals(errorCode)){
+                    Log.e(TAG, "API Error: " + errorCode);
+                }
             }
-//            if(basic.getJSONArray("wfs")==null){
-//            }else {
-//                JSONArray wfs = basic.getJSONArray("wfs");
-//                for(int i = 0;i<wfs.length();i++){
-//                    JSONObject jvalue = wfs.getJSONObject(i);
-//                    Log.i("---------------",jvalue.toString());
-//                    JSONObject jvalue1 = jvalue.getJSONObject("wf");
-//                    String name = jvalue1.getString("name");
-//                    String values = jvalue1.getString("value");
-//                    Wfs.put(name,values);
-//                }
-//            }
 
-            String translate = (String) translation.get(0);
-            info.setTranslate(translate);
-            info.setUk_phonetic(uk_phonetic);
-            info.setUs_phonetic(us_phonetic);
-            info.setWord(Word);
-//            info.setWfs(Wfs);
+            if(jsonObject1.has("translation")){
+                JSONArray translation = jsonObject1.getJSONArray("translation");
+                if(translation.length() > 0){
+                    info.setTranslate(translation.getString(0));
+                }
+            }
+
+            Map<String, JSONArray> wordMap = new HashMap<>();
+            if(jsonObject1.has("web")){
+                JSONArray web = jsonObject1.getJSONArray("web");
+                for(int i = 0;i<web.length();i++){
+                    JSONObject jvalue = web.getJSONObject(i);
+                    if(jvalue.has("value") && jvalue.has("key")){
+                        JSONArray x = jvalue.getJSONArray("value");
+                        String key = jvalue.getString("key");
+                        wordMap.put(key,x);
+                    }
+                }
+            }
+            info.setWord(wordMap);
+
+            if(jsonObject1.has("basic")){
+                JSONObject basic = jsonObject1.getJSONObject("basic");
+                if(basic.has("us-phonetic")){
+                     info.setUs_phonetic(basic.getString("us-phonetic"));
+                }
+                if(basic.has("uk-phonetic")){
+                     info.setUk_phonetic(basic.getString("uk-phonetic"));
+                }
+            }
+
         } catch (Exception e) {
-            info = null;
             e.printStackTrace();
+            Log.e(TAG, "JSON Parse Error: " + e.getMessage());
         }
         return info;
     }
+
     public void updateUI(WordInfo info){
-        if(info.getTranslate().isEmpty()){
-            shiyi_info.setText(Word);
-            info_yb_us.append("null");
-            info_yb_uk.append("null");
-            liju.setText("null");
+        if(info == null) return;
+
+        String translate = info.getTranslate();
+        if(translate == null || translate.isEmpty()){
+            shiyi_info.setText(Word != null ? Word : "暂无数据");
+            info_yb_us.append("暂无");
+            info_yb_uk.append("暂无");
+            liju.setText("暂无例句");
         }
         else{
-            Log.e(TAG,"info____________"+info.getTranslate());
-            shiyi_info.setText(info.getTranslate());
-            info_yb_us.append(info.getUs_phonetic());
-            info_yb_uk.append("\t\t英式"+info.getUk_phonetic());
-            for (Map.Entry<String, JSONArray> entry:info.getWord().entrySet()){
-                liju.append("\n\n"+entry.getKey()+"\n");
-                liju.append(entry.getValue().toString()
-                        .replace("\"","")
-                        .replace("[","")
-                        .replace("]",""));
-         }
+            shiyi_info.setText(translate);
+            
+            String us = info.getUs_phonetic();
+            info_yb_us.append(us != null ? us : "暂无");
+            
+            String uk = info.getUk_phonetic();
+            info_yb_uk.append("\t\t英式" + (uk != null ? uk : "暂无"));
+
+            Map<String, JSONArray> wordMap = info.getWord();
+            if(wordMap != null && !wordMap.isEmpty()){
+                for (Map.Entry<String, JSONArray> entry : wordMap.entrySet()){
+                    liju.append("\n\n"+entry.getKey()+"\n");
+                    if(entry.getValue() != null){
+                        liju.append(entry.getValue().toString()
+                                .replace("\"","")
+                                .replace("[","")
+                                .replace("]",""));
+                    }
+                }
+            } else {
+                 liju.append("\n\n暂无更多例句");
+            }
         }
-//        for (Map.Entry<String, String> entry:info.getWfs().entrySet()){
-//            liju.append("\n\n"+entry.getKey()+"\n");
-//            liju.append(entry.getValue().toString()
-//                    .replace("\"","")
-//                    .replace("[","")
-//                    .replace("]",""));
-//            Log.i("map-------元素--","Key = " + entry.getKey() + ", Value = " + entry.getValue());
-//        }
     }
     public void getback() {
         if (type == 0) {

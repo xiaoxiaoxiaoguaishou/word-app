@@ -44,24 +44,26 @@ public class LoginActivity extends AppCompatActivity {
     public void login_click(View v){
         String user = username.getText().toString();
         String passw = password.getText().toString();
+        if(user.isEmpty() || passw.isEmpty()){
+            Toast.makeText(this, "账号或密码不能为空", Toast.LENGTH_SHORT).show();
+            return;
+        }
         new Thread(new Runnable() {
-            Handler handler = new Handler();
             @Override
             public void run() {
                 SQLiteDatabase db = userHelper.getReadableDatabase();
-                ContentValues values = new ContentValues();
                 String[]a= new String[]{user,passw};
                 try {
                     Cursor cursor = db.query("users", null, "Username=? and Password =?",a, null, null,null);
                     if (cursor.getCount()==0){
-                        handler.post(new Runnable() {
+                        runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
                                 Toast.makeText(LoginActivity.this,"用户不存在或密码错误",Toast.LENGTH_LONG).show();
                             }
                         });
                     }else {
-                        handler.post(new Runnable() {
+                        runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
                                 SPUtils.put(LoginActivity.this,"username",user);
@@ -72,19 +74,26 @@ public class LoginActivity extends AppCompatActivity {
                                 finish();
                             }
                         });
-                        Toast.makeText(LoginActivity.this,"登陆成功",Toast.LENGTH_SHORT).show();
+                        runOnUiThread(() -> Toast.makeText(LoginActivity.this,"登陆成功",Toast.LENGTH_SHORT).show());
                     }
+                    cursor.close();
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
             }
         }).start();
     }
+
     public void regist_click(View v){
         String user = username.getText().toString();
         String passw = password.getText().toString();
+
+        if(user.isEmpty() || passw.isEmpty()){
+            Toast.makeText(this, "账号或密码不能为空", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         new Thread(new Runnable() {
-            Handler handler = new Handler();
             @Override
             public void run() {
                 SQLiteDatabase db = userHelper.getWritableDatabase();
@@ -92,7 +101,7 @@ public class LoginActivity extends AppCompatActivity {
                 try {
                     Cursor cursorOnlyUser = db.query("users", null, "Username=? ",ua, null, null,null);
                     if (cursorOnlyUser.getCount()!=0){
-                        handler.post(new Runnable() {
+                        runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
                                 Toast.makeText(LoginActivity.this,"用户存在,请登录吧",Toast.LENGTH_SHORT).show();
@@ -107,16 +116,17 @@ public class LoginActivity extends AppCompatActivity {
                         values.put("Day", day);
                         try {
                             db.insert("users",null,values);
-                            handler.post(new Runnable() {
+                            runOnUiThread(new Runnable() {
                                 @Override
                                 public void run() {
-                                    Toast.makeText(LoginActivity.this,"注册成功，去登陆吧",Toast.LENGTH_LONG);
+                                    Toast.makeText(LoginActivity.this,"注册成功，去登陆吧",Toast.LENGTH_LONG).show();
                                 }
                             });
                         } catch (Exception e) {
                             e.printStackTrace();
                         }
                     }
+                    cursorOnlyUser.close();
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
